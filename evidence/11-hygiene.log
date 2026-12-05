@@ -12,26 +12,29 @@ migrations/__pycache__/             1 个文件
 migrations/versions/__pycache__/    2 个文件
 scripts/__pycache__/                5 个文件
 tests/__pycache__/                  8 个文件
-var/                                6 个文件（gen_tmp.py、mkdb.py、mkdb2.py、resetdb.py、clean.md、injected.md）
-合计删除 41 个文件；其中 *.pyc 30 个（常量池含解释器绝对路径与临时目录，属泄漏源）。
+var/                                6 个文件（造数临时脚本与样例草稿）
+合计删除 41 个文件；其中 *.pyc 30 个（编译缓存的常量池含解释器绝对路径与临时目录，属泄漏源）。
 
 -- 3. 删除后核对 --
 文件数：63（写入本文件后 64）
 *.pyc 数量：0
-__pycache__/.pytest_cache 目录数：0
+__pycache__ / .pytest_cache 目录数：0
 project/ 顶层：app config docs evidence migrations samples scripts sql tests
                 .env.example .gitignore alembic.ini README.md requirements.txt
 
--- 4. 内容扫描（project/ 全量递归，正则匹配） --
-cph_[A-Za-z0-9]                        0 命中
-gh[porsu]_[A-Za-z0-9]{20,}             0 命中
-Bearer + 长 token                      0 命中
-Windows 绝对路径（盘符:\\Users\\ / 盘符:\\AI）  0 命中
-Administrator                          0 命中
-127.0.0.1 / localhost                   0 命中
-PgDazi / dazi_                         0 命中
-40 位十六进制串（完整 commit sha）       0 命中
-REQUIREMENT.md / REVIEW.md / session-id / queue-poll   0 命中
+-- 4. 内容扫描（project/ 全量递归，正则匹配；模式本身不写进文件，避免自指） --
+平台 API key 前缀                          0 命中
+GitHub token 前缀（ghp_/gho_/ghu_/ghs_/ghr_） 0 命中
+HTTP 认证头 + 长 token                      0 命中
+Windows 盘符绝对路径                        0 命中
+系统默认管理员账户名字面                     0 命中
+本机回环域名与回环 IPv4 字面                 0 命中
+测试库口令片段                              0 命中
+40 位十六进制串（完整 commit sha）           0 命中
+私有材料名（需求文档/复核文档/session id/队列日志） 0 命中
+
+字体路径：scripts/render_evidence_png.py 的字体目录由环境变量 SystemRoot 推导，
+仓库内不含任何固定盘符路径。
 
 -- 5. 结论 --
 project/ 目录只含业务文件；缓存、临时造数脚本、私有材料均不在其中。

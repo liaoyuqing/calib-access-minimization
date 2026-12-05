@@ -11,18 +11,20 @@
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
 # 日志里有中文说明，必须用带 CJK 字形的字体，否则中文会渲染成方块。
-# 优先微软雅黑/宋体（Windows），再退到等宽字体（纯英文场景）。
+# 字体目录从环境变量推导（Windows 取 SystemRoot），仓库里不写任何本机绝对路径。
+_WIN_FONT_DIR = Path(os.environ.get("SystemRoot", "C:/Windows")) / "Fonts"
 FONT_CANDIDATES = (
-    r"C:\Windows\Fonts\msyh.ttc",
-    r"C:\Windows\Fonts\simsun.ttc",
+    str(_WIN_FONT_DIR / "msyh.ttc"),
+    str(_WIN_FONT_DIR / "simsun.ttc"),
     "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
-    r"C:\Windows\Fonts\consola.ttf",
+    str(_WIN_FONT_DIR / "consola.ttf"),
     "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf",
 )
 FONT_SIZE = 16
