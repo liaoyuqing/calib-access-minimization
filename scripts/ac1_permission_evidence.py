@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""AC1 证据：以 calib_reader 身份查询联系人表敏感列，把数据库自己返回的
-permission denied（SQLSTATE 42501）原样转录成日志。
+"""AC1 的脚本化补充证据：以 calib_reader 身份查询联系人表敏感列，把数据库自己返回的
+permission denied（SQLSTATE 42501）逐条转存成日志，便于挂进 CI 自动复跑。
 
-为什么不用 psql：交付环境没有 psql 客户端；这里用同一条 libpq 协议连接执行同样的 SQL，
-输出格式贴近 psql，且转录内容完全来自服务器返回。
+AC1 的「SQL 客户端截图」由真实 psql 会话产出（evidence/08-ac1-psql-session.txt 与
+evidence/08-ac1-psql-screenshot.png）；本脚本用同一条 libpq 协议执行同样的 SQL，
+是补充证据，不冒充客户端截图。
 
 用法：
     export CALIB_DATABASE_URL='postgresql+psycopg://<user>:<password>@<host>:<port>/<db>'

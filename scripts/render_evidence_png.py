@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""把纯文本日志渲染成 PNG 截图证据（AC1 要求「SQL 输出截图」）。
+"""把真实命令输出渲染成 PNG 证据图（AC1 的 psql 会话即由此渲染）。
 
-只渲染真实命令产生的日志正文，不手工拼文字：图片内容与 .log 文件逐字一致，
-方便核对。字体优先 Consolas，其次 DejaVu Sans Mono，都没有就退回内置位图字体。
+只渲染真实命令产生的正文，不手工拼文字：图片内容与源文件逐字一致，方便核对。
+字体优先微软雅黑/宋体（含 CJK），其次 Consolas、DejaVu Sans Mono，都没有就退回内置位图字体。
 
 用法：
     python scripts/render_evidence_png.py --in evidence/ac1.log --out evidence/ac1.png \
@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -74,7 +75,7 @@ def render(text: str, title: str) -> Image.Image:
     y = title_height + PADDING
     for line in lines:
         color = FG
-        if line.startswith("$"):
+        if line.startswith("$") or re.match(r"^[\w.-]+(=>|->)", line):
             color = PROMPT_FG
         elif "ERROR:" in line or "SQLSTATE" in line:
             color = ERROR_FG

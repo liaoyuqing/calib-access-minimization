@@ -1,0 +1,49 @@
+psql (16.4, server 16.16)
+Type "help" for help.
+
+calib_2246_v2=> \conninfo
+You are connected to database "calib_2246_v2" as user "calib_reader" on host "<db-host>" at port "<port>".
+calib_2246_v2=> SELECT current_user, current_setting('default_transaction_read_only');
+ current_user | current_setting 
+--------------+-----------------
+ calib_reader | on
+(1 row)
+
+calib_2246_v2=> SELECT contact_id, mobile_enc FROM contacts LIMIT 5;
+ERROR:  permission denied for table contacts
+calib_2246_v2=> SELECT has_table_privilege('calib_reader','core.contacts','SELECT') AS tbl_select,       has_column_privilege('calib_reader','core.contacts','mobile_enc','SELECT') AS col_mobile_enc;
+ tbl_select | col_mobile_enc 
+------------+----------------
+ f          | f
+(1 row)
+
+calib_2246_v2=> SELECT contact_id, name FROM contacts LIMIT 5;
+ERROR:  permission denied for table contacts
+calib_2246_v2=> SELECT contact_id, industry_code, region_code FROM contacts LIMIT 5;
+              contact_id              | industry_code | region_code 
+--------------------------------------+---------------+-------------
+ 33333333-3333-4333-8333-333333333333 | C13           | 330106
+(1 row)
+
+calib_2246_v2=>
+
+psql (16.4, server 16.16)
+Type "help" for help.
+
+calib_2246_v2=> \conninfo
+You are connected to database "calib_2246_v2" as user "calib_writer" on host "<db-host>" at port "<port>".
+calib_2246_v2=> SELECT current_user;
+ current_user 
+--------------
+ calib_writer
+(1 row)
+
+calib_2246_v2=> SELECT contact_id, industry_code FROM contacts LIMIT 5;
+              contact_id              | industry_code 
+--------------------------------------+---------------
+ 33333333-3333-4333-8333-333333333333 | C13
+(1 row)
+
+calib_2246_v2=> SELECT contact_id, mobile_enc FROM contacts LIMIT 5;
+ERROR:  permission denied for table contacts
+calib_2246_v2=>

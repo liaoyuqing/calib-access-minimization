@@ -21,6 +21,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
+from app.namehash import NameHashKeyError, key_fingerprint, load_key  # noqa: E402
 from scripts.scan_artifacts import name_hmac, normalize_text  # noqa: E402
 
 
@@ -31,11 +32,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--key-env", default="CALIB_NAME_HASH_KEY", help="保存 HMAC 密钥的环境变量名")
     args = parser.parse_args(argv)
 
-    key_text = os.environ.get(args.key_env)
-    if not key_text:
-        print("HASHES: FAIL - 环境变量 " + args.key_env + " 未设置（密钥不入仓、不入命令行）")
+    if args.key_env != "CALIB_NAME_HASH_KEY":
+        print("HASHES: FAIL - 密钥环境变量名固定为 CALIB_NAME_HASH_KEY（不接受自定义名，避免绕过长度校验）")
         return 2
-    key = key_text.encode("utf-8")
+    try:
+        key = load_key()
+    except NameHashKeyError as exc:
+        print("HASHES: FAIL - " + str(exc))
+        return 2
 
     names_path = Path(args.names)
     if not names_path.is_file():
@@ -59,7 +63,9 @@ def main(argv: list[str] | None = None) -> int:
     header = "# 联系人姓名 HMAC-SHA256 清单（由 scripts/export_name_hashes.py 生成）\n"
     header += "# 归一化规则：NFKC + 去空白 + casefold；密钥只存在于环境变量 " + args.key_env + "\n"
     out_path.write_text(header + "\n".join(digests) + "\n", encoding="utf-8")
-    print("HASHES: wrote " + str(len(digests)) + " digests -> " + str(out_path))
+    print(
+        "HASHES: key_fingerprint=" + key_fingerprint(key) + " digests=" + str(len(digests)) + " -> " + str(out_path)
+    )
     return 0
 
 

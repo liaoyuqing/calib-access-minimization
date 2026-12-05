@@ -1,8 +1,8 @@
 == 校准链路：只读角色 calib_reader 对联系人敏感列的访问核验 ==
-连接串（脱敏，主机与口令不出现）：postgresql+psycopg://postgres:***@<db-host>/calib_2246
+连接串（脱敏，主机与口令不出现）：postgresql+psycopg://postgres:***@<db-host>/calib_2246_v2
 协议：libpq（psycopg 3），与 psql 使用同一套服务端权限判定，输出为服务器原样返回
 
-数据库：calib_2246 / PostgreSQL 16.16
+数据库：calib_2246_v2 / PostgreSQL 16.16
 准备：core.contacts 现有 1 行（虚构样例数据）
 
 == 第一段：calib_reader（只读、列级白名单）==
@@ -14,7 +14,7 @@ SET ROLE
 $ SELECT contact_id, org_id, industry_code, region_code, match_score FROM core.contacts ORDER BY contact_id LIMIT 3;
 contact_id | org_id | industry_code | region_code | match_score
 -----------+--------+---------------+-------------+------------
-33333333-3333-4333-8333-333333333333 | 11111111-1111-4111-8111-111111111111 | C26 | P330106 | 0.87
+33333333-3333-4333-8333-333333333333 | 11111111-1111-4111-8111-111111111111 | C13 | 330106 | 88.50
 (1 rows)
 
 -- 拒绝：name
@@ -48,14 +48,14 @@ count
 $ SELECT contact_id, industry_code FROM calib.v_contact_extract ORDER BY contact_id LIMIT 3;
 contact_id | industry_code
 -----------+--------------
-33333333-3333-4333-8333-333333333333 | C26
+33333333-3333-4333-8333-333333333333 | C13
 (1 rows)
 
 -- 允许：受控抽取函数（列固定、分页上限内置）
 $ SELECT * FROM calib.extract_contacts('11111111-1111-4111-8111-111111111111', 100);
 contact_id | org_id | site_id | industry_code | region_code | match_score | updated_at
 -----------+--------+---------+---------------+-------------+-------------+-----------
-33333333-3333-4333-8333-333333333333 | 11111111-1111-4111-8111-111111111111 | NULL | C26 | P330106 | 0.87 | 2026-12-05 09:49:52.300990+08:00
+33333333-3333-4333-8333-333333333333 | 11111111-1111-4111-8111-111111111111 | NULL | C13 | 330106 | 88.50 | 2026-12-05 11:20:14.317586+08:00
 (1 rows)
 
 -- 拒绝：只读角色不得写校准任务

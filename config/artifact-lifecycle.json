@@ -1,24 +1,13 @@
 {
-  "$comment": "客户自有对象存储（S3 兼容）指定桶的生命周期配置。由 app/lifecycle.py 校验后下发；保留 180 天，到期由对象存储自动删除。",
-  "Bucket": "<CALIB_ARTIFACT_BUCKET>",
-  "LifecycleConfiguration": {
-    "Rules": [
-      {
-        "ID": "calib-artifacts-expire-180d",
-        "Status": "Enabled",
-        "Filter": {
-          "Prefix": "calibration/"
-        },
-        "Expiration": {
-          "Days": 180
-        },
-        "AbortIncompleteMultipartUpload": {
-          "DaysAfterInitiation": 3
-        },
-        "NoncurrentVersionExpiration": {
-          "NoncurrentDays": 180
-        }
-      }
-    ]
-  }
+  "$comment": "校准产物生命周期的结构定义。桶名不进仓库：运行时由 bucket_env 指向的环境变量注入；app/lifecycle.py 负责结构校验、目标桶解析、dry-run 与下发。",
+  "schema_version": 1,
+  "rule_id": "calib-artifacts-expire-180d",
+  "bucket_env": "CALIB_ARTIFACT_BUCKET",
+  "prefix": "calibration/",
+  "retention_days": 180,
+  "presign_ttl_seconds": 3600,
+  "delete_policy": "expire-and-abort-incomplete",
+  "abort_incomplete_multipart_days": 3,
+  "noncurrent_version_days": 180,
+  "status": "Enabled"
 }

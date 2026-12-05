@@ -31,6 +31,12 @@ from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any, Iterator
 
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+from app.namehash import KEY_ENV, NameHashKeyError, key_fingerprint, load_key  # noqa: E402
+
 SUPPORTED_FORMATS: dict[str, str] = {
     ".csv": "csv",
     ".parquet": "parquet",
@@ -403,12 +409,16 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="扫描校准产物中的手机号 / 信用代码 / 邮箱 / 联系人姓名哈希")
     parser.add_argument("paths", nargs="+", help="要扫描的文件或目录")
     parser.add_argument("--name-hash-file", default=None, help="联系人姓名 HMAC 清单，一行一个十六进制")
-    parser.add_argument("--hash-key", default=None, help="HMAC 密钥（优先取环境变量 CALIB_NAME_HASH_KEY）")
+    parser.add_argument("--hash-key", default=None, help="已禁用：密钥只能来自环境变量 CALIB_NAME_HASH_KEY")
     parser.add_argument("--report", default=None, help="输出 Markdown 报告路径")
     parser.add_argument("--json-out", default=None, help="输出 JSON 结果路径")
     parser.add_argument("--fail-on", choices=["high", "medium", "info", "none"], default="high")
     parser.add_argument("--quiet", action="store_true", help="不在标准输出打印明细")
     args = parser.parse_args(argv)
+
+    if args.hash_key:
+        print("SCAN: FAIL - --hash-key 已禁用：HMAC 密钥只能来自环境变量 " + KEY_ENV)
+        return 2
 
     hashes: set[str] = set()
     if args.name_hash_file:
@@ -421,11 +431,14 @@ def main(argv: list[str] | None = None) -> int:
             if line and not line.startswith("#"):
                 hashes.add(line.lower())
 
-    key_text = args.hash_key or os.environ.get("CALIB_NAME_HASH_KEY")
-    if hashes and not key_text:
-        print("SCAN: FAIL - 提供了哈希清单但没有 HMAC 密钥（--hash-key 或 CALIB_NAME_HASH_KEY）")
-        return 2
-    key = key_text.encode("utf-8") if (hashes and key_text) else None
+    key = None
+    if hashes:
+        try:
+            key = load_key()
+        except NameHashKeyError as exc:
+            print("SCAN: FAIL - " + str(exc))
+            return 2
+        print("NAME-HASH: key_env=" + KEY_ENV + " key_fingerprint=" + key_fingerprint(key))
 
     scanner = Scanner(name_hashes=hashes, hash_key=key)
     result = scanner.scan_paths([Path(p) for p in args.paths])

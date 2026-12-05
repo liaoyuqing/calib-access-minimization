@@ -125,7 +125,9 @@ def upgrade() -> None:
         """
     )
 
-    # 受控抽取函数：SECURITY DEFINER + 固定 search_path + 返回列白名单 + 分页上限。
+    # 受控抽取函数：SECURITY INVOKER + 固定 search_path + 返回列白名单 + 分页上限。
+    # 不用属主身份执行（DEFINER）：函数只返回调用者本就有列级 SELECT 的字段，按调用者身份校验即可；
+    # DEFINER 会让「谁能执行谁就能读到属主全部权限」，是列级最小化的反向操作。
     op.execute(
         """
         CREATE OR REPLACE FUNCTION calib.extract_contacts(p_org_id uuid, p_limit integer DEFAULT 500)
@@ -135,7 +137,7 @@ def upgrade() -> None:
         )
         LANGUAGE sql
         STABLE
-        SECURITY DEFINER
+        SECURITY INVOKER
         SET search_path = pg_catalog, core
         AS $fn$
             SELECT c.contact_id, c.org_id, c.site_id, c.industry_code, c.region_code, c.match_score, c.updated_at
@@ -157,4 +159,3 @@ def downgrade() -> None:
     op.drop_table("calibration_versions", schema="calib")
     op.drop_table("calibration_runs", schema="calib")
     op.drop_table("contacts", schema="core")
-

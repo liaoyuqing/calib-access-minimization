@@ -1,0 +1,11 @@
+{
+  "$comment": "dry-run 用的对象清单样例（虚构键名与时间），演示如何在不接客户桶的前提下算出到期对象数与 key 前缀。",
+  "as_of": "2026-12-05T00:00:00Z",
+  "objects": [
+    {"key": "calibration/11111111-1111-4111-8111-111111111111/run-a/leads-2026-05.csv", "last_modified": "2026-05-01T03:00:00Z"},
+    {"key": "calibration/22222222-2222-4222-8222-222222222222/run-b/export-2026-01.json", "last_modified": "2026-01-15T11:20:00Z"},
+    {"key": "calibration/33333333-3333-4333-8333-333333333333/run-c/fresh-2026-07.csv", "last_modified": "2026-07-01T00:00:00Z"},
+    {"key": "calibration/33333333-3333-4333-8333-333333333333/run-c/border-2026-06.csv", "last_modified": "2026-06-09T00:00:00Z"},
+    {"key": "exports/unrelated/keep-2026-01.csv", "last_modified": "2026-01-01T00:00:00Z"}
+  ]
+}

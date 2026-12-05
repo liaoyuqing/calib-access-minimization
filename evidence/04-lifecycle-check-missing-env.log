@@ -1,0 +1,3 @@
+$ python -m app.lifecycle --check  (未注入桶名)
+MISSING_ENV: CALIB_ARTIFACT_BUCKET
+[exit=2]

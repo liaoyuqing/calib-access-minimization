@@ -1,7 +1,7 @@
 {
   "root": "samples/injected",
-  "started_at": "2026-12-05T01:56:43.527780+00:00",
-  "finished_at": "2026-12-05T01:56:43.532780+00:00",
+  "started_at": "2026-12-05T03:20:49.797947+00:00",
+  "finished_at": "2026-12-05T03:20:49.800947+00:00",
   "files_scanned": [
     {
       "file": "samples/injected/leads.csv",

@@ -26,3 +26,19 @@ ORDER BY c.relname;
 
 \echo '== 受控抽取函数 =='
 SELECT has_function_privilege('calib_reader', 'calib.extract_contacts(uuid,integer)', 'EXECUTE') AS reader_can_extract;
+
+\echo '== 视图的执行身份（期望 security_invoker=true，否则视图会以属主身份读表）=='
+SELECT c.relname AS view_name,
+       COALESCE(array_to_string(c.reloptions, ','), '') AS reloptions,
+       COALESCE('security_invoker=true' = ANY (c.reloptions), false) AS security_invoker
+FROM pg_class c
+JOIN pg_namespace n ON n.oid = c.relnamespace
+WHERE n.nspname = 'calib' AND c.relkind = 'v'
+ORDER BY c.relname;
+
+\echo '== 函数是否以属主身份执行（prosecdef，期望 false）=='
+SELECT p.proname AS function_name, p.prosecdef AS security_definer
+FROM pg_proc p
+JOIN pg_namespace n ON n.oid = p.pronamespace
+WHERE n.nspname = 'calib'
+ORDER BY p.proname;

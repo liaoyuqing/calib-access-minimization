@@ -38,5 +38,44 @@ Windows 盘符绝对路径                        0 命中
 
 -- 5. 结论 --
 project/ 目录只含业务文件；缓存、临时造数脚本、私有材料均不在其中。
-REQUIREMENT.md 与 REVIEW.md 位于 work/2246/ 根目录（不在 project/ 内），
+需求原文与复核记录位于 project/ 之外的私有目录，
 建仓队列 --source 指向 project/，因此不会进入公开仓库。
+
+== 二轮卫生复核（precheck 返修后、重推之前） ==
+说明：pytest 与脚本运行会重新生成缓存，因此这里再物理删一次并重新统计；本段数字为写入本文件之前的实测值。
+
+-- 1. 文件数 --
+业务文件：76 个（递归，不含 .git 与本文件本身）
+*.pyc：0 个
+__pycache__ / .pytest_cache 目录：0 个
+var/ 目录存在：False
+
+-- 2. 本轮删除 --
+pytest 运行产生的 __pycache__ 与 .pytest_cache（物理删除，不依赖 .gitignore）；
+var/ 早已移出 project/，本轮确认不存在。
+
+-- 3. 内容扫描（project/ 全量递归；模式本身不写进文件，避免自指） --
+平台 API key 前缀: 0 命中
+GitHub token 前缀: 0 命中
+HTTP 认证头 + 长 token: 0 命中
+Windows 盘符绝对路径: 0 命中
+系统默认管理员账户名字面: 0 命中
+本机回环域名与回环 IPv4 字面: 0 命中
+测试库口令片段: 0 命中
+40 位十六进制串（完整 commit sha）: 0 命中
+私有材料名: 0 命中（旧段落里点名私有文档的那句已改写成不点名的说法）
+
+-- 4. 本轮新增文件（均为业务或证据文件） --
+app/namehash.py: 存在
+scripts/check_view_security.py: 存在
+scripts/demo_login_roles.py: 存在
+sql/ac1_psql_session.sql: 存在
+config/sample-objects-manifest.json: 存在
+tests/test_namehash.py: 存在
+tests/test_view_security.py: 存在
+evidence/08-ac1-psql-session.txt: 存在
+evidence/08-ac1-psql-screenshot.png: 存在
+evidence/12-view-security.log: 存在
+
+-- 5. 结论 --
+project/ 仍只含业务与证据文件；psql 会话原文里的主机与端口已脱敏为 <db-host>/<port>，口令不落盘。

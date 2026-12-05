@@ -51,11 +51,15 @@ def test_reader_gets_no_table_level_or_dml_privilege():
     assert not re.search(r"TO\s+PUBLIC", sql, re.I)
 
 
-def test_view_is_security_invoker_and_function_is_security_definer():
+def test_no_security_definer_anywhere():
     sql = _sql("02_reader_grants.sql")
     migration = (PROJECT_ROOT / "migrations" / "versions" / "0001_calibration_baseline.py").read_text(encoding="utf-8")
-    assert "security_invoker" in migration.replace("'", "").lower() or "security_invoker" in migration.lower()
-    assert "SECURITY DEFINER" in migration
+    assert "SECURITY DEFINER" not in migration
+    assert "SECURITY INVOKER" in migration
+    for path in sorted(SQL_DIR.glob("*.sql")):
+        text = path.read_text(encoding="utf-8")
+        assert "SECURITY DEFINER" not in text, path.name + " 不得使用 SECURITY DEFINER"
+    assert "security_invoker = true" in migration.lower()
     assert "REVOKE ALL ON FUNCTION calib.extract_contacts(uuid, integer) FROM PUBLIC" in sql
     assert "GRANT EXECUTE ON FUNCTION calib.extract_contacts(uuid, integer) TO calib_reader" in sql
 
@@ -79,7 +83,9 @@ def test_verify_script_covers_sensitive_columns():
 
 def test_lifecycle_config_is_180_days():
     config = json.loads((PROJECT_ROOT / "config" / "artifact-lifecycle.json").read_text(encoding="utf-8"))
-    rule = config["LifecycleConfiguration"]["Rules"][0]
-    assert rule["Expiration"]["Days"] == 180
-    assert rule["Status"] == "Enabled"
-    assert rule["Filter"]["Prefix"] == "calibration/"
+    assert config["retention_days"] == 180
+    assert config["presign_ttl_seconds"] == 3600
+    assert config["status"] == "Enabled"
+    assert config["prefix"] == "calibration/"
+    assert config["bucket_env"] == "CALIB_ARTIFACT_BUCKET"
+    assert "bucket" not in {k.lower() for k in config}, "桶名必须由环境变量注入，不得写进配置"

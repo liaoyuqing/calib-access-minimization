@@ -39,7 +39,8 @@ GRANT SELECT (
     updated_at
 ) ON calib.v_contact_extract TO calib_reader;
 
--- 受控抽取函数：SECURITY DEFINER，返回列固定为白名单，分页上限由函数内校验。
+-- 受控抽取函数：SECURITY INVOKER，返回列固定为白名单，分页上限由函数内校验。
+-- 刻意不用属主身份执行（DEFINER）：调用者没有的列权限，函数也不该代为读取。
 -- 注意：PostgreSQL 默认把函数 EXECUTE 授给 PUBLIC，必须先收回再只授给 calib_reader。
 REVOKE ALL ON FUNCTION calib.extract_contacts(uuid, integer) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION calib.extract_contacts(uuid, integer) TO calib_reader;

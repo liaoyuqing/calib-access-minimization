@@ -1,8 +1,15 @@
-﻿
+$ python scripts/verify_all.py
+
 == 单元测试 ==
 $ python -m pytest tests -q -p no:warnings --ignore=tests/test_api_pg.py
-  .............................................................            [100%]
-  61 passed in 4.31s
+  ........................................................................ [ 77%]
+  ....................s                                                    [100%]
+  92 passed, 1 skipped in 1.64s
+  退出码=0 期望=0 -> PASS
+
+== 视图 / 函数权限边界 ==
+$ python scripts/check_view_security.py --sql-only
+  VIEW-SECURITY: OK (静态) views=1 functions=1
   退出码=0 期望=0 -> PASS
 
 == 干净样例扫描（期望无事发生） ==
@@ -25,18 +32,43 @@ $ python scripts/scan_artifacts.py samples/injected
     [high] uscc samples/injected/records.json :: root.meta.uscc :: 9131**********21
   退出码=3 期望=3 -> PASS
 
-== 生命周期配置校验 ==
-$ python -m app.lifecycle --check
+== 生命周期结构校验（未注入桶名，期望拒绝） ==
+$ unset CALIB_ARTIFACT_BUCKET python -m app.lifecycle --check
+  MISSING_ENV: CALIB_ARTIFACT_BUCKET
+  退出码=2 期望=2 -> PASS
+
+== 生命周期结构校验（注入虚构桶名，期望通过） ==
+$ CALIB_ARTIFACT_BUCKET=calib-artifacts-demo python -m app.lifecycle --check
   LIFECYCLE: OK
     rule_id=calib-artifacts-expire-180d
     prefix=calibration/
-    expiration_days=180
+    retention_days=180
+    presign_ttl_seconds=3600
+    delete_policy=expire-and-abort-incomplete
     abort_incomplete_multipart_days=3
+    bucket_env=CALIB_ARTIFACT_BUCKET
+    bucket=calib-artifacts-demo
+  退出码=0 期望=0 -> PASS
+
+== 生命周期 dry-run（只算不删） ==
+$ CALIB_ARTIFACT_BUCKET=calib-artifacts-demo python -m app.lifecycle --apply --dry-run --objects-manifest config/sample-objects-manifest.json
+  DRY-RUN: no object deleted
+    as_of=2026-12-05T00:00:00Z
+    cutoff=2026-06-08T00:00:00Z
+    retention_days=180
+    objects_total=5
+    objects_expired=2
+    key_prefix=calibration/11111111-1111-4111-8111-111111111111/
+    key_prefix=calibration/22222222-2222-4222-8222-222222222222/
   退出码=0 期望=0 -> PASS
 
 == 总结 ==
   PASS  单测
+  PASS  视图安全
   PASS  干净样例
   PASS  注入样例
-  PASS  生命周期
+  PASS  生命周期-缺env
+  PASS  生命周期-有env
+  PASS  生命周期-dry-run
 VERIFY: ALL PASS
+[exit=0]

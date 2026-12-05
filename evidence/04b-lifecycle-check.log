@@ -1,0 +1,11 @@
+$ CALIB_ARTIFACT_BUCKET=calib-artifacts-demo python -m app.lifecycle --check
+LIFECYCLE: OK
+  rule_id=calib-artifacts-expire-180d
+  prefix=calibration/
+  retention_days=180
+  presign_ttl_seconds=3600
+  delete_policy=expire-and-abort-incomplete
+  abort_incomplete_multipart_days=3
+  bucket_env=CALIB_ARTIFACT_BUCKET
+  bucket=calib-artifacts-demo
+[exit=0]

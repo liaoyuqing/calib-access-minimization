@@ -66,8 +66,9 @@ def test_parquet_is_scanned(tmp_path: Path):
     assert any(f.kind == "cn_mobile" and f.location == "row 0 col mobile" for f in result.findings)
 
 
-def test_name_hash_match_without_plaintext(tmp_path: Path):
-    key = b"unit-test-key"
+def test_name_hash_match_without_plaintext(tmp_path: Path, monkeypatch, capsys):
+    key = b"unit-test-key-0123456789abcdef-32b"[:32]
+    monkeypatch.setenv("CALIB_NAME_HASH_KEY", key.decode())
     expected = name_hmac("张伟", key)
     hash_file = tmp_path / "name_hashes.txt"
     hash_file.write_text("# 每行一个十六进制\n" + expected + "\n", encoding="utf-8")
@@ -78,18 +79,33 @@ def test_name_hash_match_without_plaintext(tmp_path: Path):
     exit_code = main([
         str(doc),
         "--name-hash-file", str(hash_file),
-        "--hash-key", key.decode(),
         "--report", str(report),
         "--quiet",
     ])
     assert exit_code == 3
+    out = capsys.readouterr().out
+    assert "NAME-HASH: key_env=CALIB_NAME_HASH_KEY key_fingerprint=" in out
+    assert key.decode() not in out
     text = report.read_text(encoding="utf-8")
     assert "联系人姓名哈希" in text
     assert "张伟" not in text
     assert "hmac:" in text
 
 
+def test_hash_key_on_command_line_is_rejected(tmp_path: Path):
+    hash_file = tmp_path / "h.txt"
+    hash_file.write_text("0" * 64, encoding="utf-8")
+    assert main([str(CLEAN), "--name-hash-file", str(hash_file), "--hash-key", "x" * 32, "--quiet"]) == 2
+
+
 def test_missing_key_for_hash_list_is_usage_error(tmp_path: Path):
+    hash_file = tmp_path / "h.txt"
+    hash_file.write_text("0" * 64, encoding="utf-8")
+    assert main([str(CLEAN), "--name-hash-file", str(hash_file), "--quiet"]) == 2
+
+
+def test_short_key_is_usage_error(tmp_path: Path, monkeypatch):
+    monkeypatch.setenv("CALIB_NAME_HASH_KEY", "too-short-key")
     hash_file = tmp_path / "h.txt"
     hash_file.write_text("0" * 64, encoding="utf-8")
     assert main([str(CLEAN), "--name-hash-file", str(hash_file), "--quiet"]) == 2

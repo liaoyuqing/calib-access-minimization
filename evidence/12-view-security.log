@@ -1,0 +1,3 @@
+$ CALIB_TEST_DSN=<redacted> python scripts/check_view_security.py
+VIEW-SECURITY: OK (静态 + 动态) views=2 functions=2
+[exit=0]

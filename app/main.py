@@ -16,7 +16,7 @@ from . import __version__
 from .audit import JsonlAuditSink
 from .config import Settings
 from .db import make_engine, make_session_factory
-from .lifecycle import LifecycleConfigError, load_config, validate_config
+from .lifecycle import LifecycleConfigError, load_config, validate_structure
 from .routes.calibration import router as calibration_router
 from .storage import LocalObjectStore, S3ObjectStore
 
@@ -38,8 +38,8 @@ def _startup_checks(settings: Settings) -> None:
     if settings.iam_mode == "stub":
         logger.warning("CALIB_IAM_MODE=stub：身份来自 X-Debug-* 请求头，只可用于本地与测试环境")
     try:
-        summary = validate_config(load_config(), prefix=settings.artifact_prefix)
-        logger.info("生命周期配置校验通过：%s", summary)
+        summary = validate_structure(load_config(), prefix=settings.artifact_prefix)
+        logger.info("生命周期结构校验通过：rule_id=%s retention_days=%s", summary["rule_id"], summary["retention_days"])
     except LifecycleConfigError as exc:
         logger.error("生命周期配置未通过校验：%s", exc)
 
@@ -91,4 +91,3 @@ def create_app(
 
 
 app = create_app()
-
