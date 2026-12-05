@@ -1,4 +1,6 @@
-# 运行与测试用依赖（README 记录了实测通过的版本）
+# Runtime and test dependencies (versions verified in this delivery).
+# Keep this file ASCII-only: pip decodes requirement files with the system locale,
+# and a non-UTF-8 locale (e.g. GBK on Windows) fails on non-ASCII bytes.
 fastapi>=0.115,<0.116
 uvicorn[standard]>=0.34,<0.35
 sqlalchemy>=2.0.36,<2.1
@@ -8,5 +10,5 @@ pyarrow>=18.0
 httpx>=0.27,<0.29
 pytest>=8.3
 
-# 可选：CALIB_STORAGE_BACKEND=s3 时需要
+# Optional: required only when CALIB_STORAGE_BACKEND=s3
 # boto3>=1.43
