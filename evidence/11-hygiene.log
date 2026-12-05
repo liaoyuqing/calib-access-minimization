@@ -1,0 +1,39 @@
+== 仓库卫生核对（建仓推送前） ==
+时间基准：2026-12-05（Asia/Shanghai），在 enqueue 之后、worker 推送之前执行。
+
+-- 1. 删除前文件数（project/ 递归，含隐藏） --
+104
+
+-- 2. 删除对象（物理删除，不依赖 .gitignore） --
+.pytest_cache/                      5 个文件（CACHEDIR.TAG、.gitignore、README.md、lastfailed、nodeids）
+app/__pycache__/                   12 个文件
+app/routes/__pycache__/             2 个文件
+migrations/__pycache__/             1 个文件
+migrations/versions/__pycache__/    2 个文件
+scripts/__pycache__/                5 个文件
+tests/__pycache__/                  8 个文件
+var/                                6 个文件（gen_tmp.py、mkdb.py、mkdb2.py、resetdb.py、clean.md、injected.md）
+合计删除 41 个文件；其中 *.pyc 30 个（常量池含解释器绝对路径与临时目录，属泄漏源）。
+
+-- 3. 删除后核对 --
+文件数：63（写入本文件后 64）
+*.pyc 数量：0
+__pycache__/.pytest_cache 目录数：0
+project/ 顶层：app config docs evidence migrations samples scripts sql tests
+                .env.example .gitignore alembic.ini README.md requirements.txt
+
+-- 4. 内容扫描（project/ 全量递归，正则匹配） --
+cph_[A-Za-z0-9]                        0 命中
+gh[porsu]_[A-Za-z0-9]{20,}             0 命中
+Bearer + 长 token                      0 命中
+Windows 绝对路径（盘符:\\Users\\ / 盘符:\\AI）  0 命中
+Administrator                          0 命中
+127.0.0.1 / localhost                   0 命中
+PgDazi / dazi_                         0 命中
+40 位十六进制串（完整 commit sha）       0 命中
+REQUIREMENT.md / REVIEW.md / session-id / queue-poll   0 命中
+
+-- 5. 结论 --
+project/ 目录只含业务文件；缓存、临时造数脚本、私有材料均不在其中。
+REQUIREMENT.md 与 REVIEW.md 位于 work/2246/ 根目录（不在 project/ 内），
+建仓队列 --source 指向 project/，因此不会进入公开仓库。

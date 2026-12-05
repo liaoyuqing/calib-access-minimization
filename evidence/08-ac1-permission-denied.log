@@ -1,0 +1,100 @@
+== 校准链路：只读角色 calib_reader 对联系人敏感列的访问核验 ==
+连接串（脱敏，主机与口令不出现）：postgresql+psycopg://postgres:***@<db-host>/calib_2246
+协议：libpq（psycopg 3），与 psql 使用同一套服务端权限判定，输出为服务器原样返回
+
+数据库：calib_2246 / PostgreSQL 16.16
+准备：core.contacts 现有 1 行（虚构样例数据）
+
+== 第一段：calib_reader（只读、列级白名单）==
+
+$ SET ROLE calib_reader;
+SET ROLE
+
+-- 允许：白名单列可读（校准计算真正用到的字段）
+$ SELECT contact_id, org_id, industry_code, region_code, match_score FROM core.contacts ORDER BY contact_id LIMIT 3;
+contact_id | org_id | industry_code | region_code | match_score
+-----------+--------+---------------+-------------+------------
+33333333-3333-4333-8333-333333333333 | 11111111-1111-4111-8111-111111111111 | C26 | P330106 | 0.87
+(1 rows)
+
+-- 拒绝：name
+$ SELECT name FROM core.contacts LIMIT 1;
+ERROR:  permission denied for table contacts
+SQLSTATE: 42501
+
+-- 拒绝：mobile_enc
+$ SELECT mobile_enc FROM core.contacts LIMIT 1;
+ERROR:  permission denied for table contacts
+SQLSTATE: 42501
+
+-- 拒绝：uscc / mobile_hash / name_hash / summary
+$ SELECT uscc, mobile_hash, name_hash, summary FROM core.contacts LIMIT 1;
+ERROR:  permission denied for table contacts
+SQLSTATE: 42501
+
+-- 拒绝：整表 SELECT *（列级授权下拿不到未授权列）
+$ SELECT * FROM core.contacts LIMIT 1;
+ERROR:  permission denied for table contacts
+SQLSTATE: 42501
+
+-- 允许但有边界：count(*) 不读具体列，PostgreSQL 只要求任意一列的 SELECT 权限
+$ SELECT count(*) FROM core.contacts;
+count
+-----
+1
+(1 rows)
+
+-- 允许：抽取视图只暴露白名单列
+$ SELECT contact_id, industry_code FROM calib.v_contact_extract ORDER BY contact_id LIMIT 3;
+contact_id | industry_code
+-----------+--------------
+33333333-3333-4333-8333-333333333333 | C26
+(1 rows)
+
+-- 允许：受控抽取函数（列固定、分页上限内置）
+$ SELECT * FROM calib.extract_contacts('11111111-1111-4111-8111-111111111111', 100);
+contact_id | org_id | site_id | industry_code | region_code | match_score | updated_at
+-----------+--------+---------+---------------+-------------+-------------+-----------
+33333333-3333-4333-8333-333333333333 | 11111111-1111-4111-8111-111111111111 | NULL | C26 | P330106 | 0.87 | 2026-12-05 09:49:52.300990+08:00
+(1 rows)
+
+-- 拒绝：只读角色不得写校准任务
+$ INSERT INTO calib.calibration_runs (run_id, org_id, period_start, period_end, status, requested_by) VALUES ('22222222-2222-4222-8222-222222222222', '11111111-1111-4111-8111-111111111111', '2026-11-01', '2026-11-30', 'draft', 'probe');
+ERROR:  permission denied for table calibration_runs
+SQLSTATE: 42501
+
+-- 拒绝：不得改 CRM 主数据
+$ UPDATE core.contacts SET industry_code = 'C99' RETURNING contact_id;
+ERROR:  permission denied for table contacts
+SQLSTATE: 42501
+
+-- 拒绝：不得删 CRM 主数据
+$ DELETE FROM core.contacts RETURNING contact_id;
+ERROR:  permission denied for table contacts
+SQLSTATE: 42501
+
+$ RESET ROLE;
+RESET ROLE
+
+== 第二段：calib_writer（calib 内读写，core 仍只读白名单）==
+
+$ SET ROLE calib_writer;
+SET ROLE
+
+-- 允许：calib schema 内可写
+$ INSERT INTO calib.calibration_runs (run_id, org_id, period_start, period_end, status, requested_by) VALUES ('22222222-2222-4222-8222-222222222222', '11111111-1111-4111-8111-111111111111', '2026-11-01', '2026-11-30', 'draft', 'probe') ON CONFLICT (run_id) DO NOTHING;
+(no result)
+
+-- 拒绝：calib_writer 同样读不到敏感列
+$ SELECT mobile_enc FROM core.contacts LIMIT 1;
+ERROR:  permission denied for table contacts
+SQLSTATE: 42501
+
+$ RESET ROLE;
+RESET ROLE
+
+== 汇总 ==
+成功执行：5 条
+被拒绝：8 条（全部为 SQLSTATE 42501 insufficient_privilege）
+结论：calib_reader 无法读取 name / uscc / mobile_enc / mobile_hash / name_hash / summary，
+      仍可读取校准计算所需的 9 个白名单列（含 deleted_at 运维列）、抽取视图与受控抽取函数。

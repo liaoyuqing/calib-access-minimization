@@ -1,0 +1,42 @@
+﻿
+== 单元测试 ==
+$ python -m pytest tests -q -p no:warnings --ignore=tests/test_api_pg.py
+  .............................................................            [100%]
+  61 passed in 4.31s
+  退出码=0 期望=0 -> PASS
+
+== 干净样例扫描（期望无事发生） ==
+$ python scripts/scan_artifacts.py samples/clean
+  SCAN: files=2 findings=0 high=0
+  退出码=0 期望=0 -> PASS
+
+== 注入样例扫描（期望报警） ==
+$ python scripts/scan_artifacts.py samples/injected
+  SCAN: files=3 findings=10 high=10
+    [high] cn_mobile samples/injected/leads.csv :: row 2 col contact_text :: 138****78
+    [high] email samples/injected/leads.csv :: row 2 col contact_text :: o***@e***.com
+    [high] uscc samples/injected/leads.csv :: row 2 col note :: 9133**********47
+    [high] cn_mobile samples/injected/leads.csv :: row 4 col contact_text :: 139****11
+    [high] cn_mobile samples/injected/notes.html :: text#3 :: 136****78
+    [high] email samples/injected/notes.html :: text#4 :: f***@e***.net
+    [high] uscc samples/injected/notes.html :: text#4 :: 9144**********1K
+    [high] cn_mobile samples/injected/records.json :: root.rows[0].mobile :: 137****78
+    [high] email samples/injected/records.json :: root.rows[0].email :: s***@e***.org
+    [high] uscc samples/injected/records.json :: root.meta.uscc :: 9131**********21
+  退出码=3 期望=3 -> PASS
+
+== 生命周期配置校验 ==
+$ python -m app.lifecycle --check
+  LIFECYCLE: OK
+    rule_id=calib-artifacts-expire-180d
+    prefix=calibration/
+    expiration_days=180
+    abort_incomplete_multipart_days=3
+  退出码=0 期望=0 -> PASS
+
+== 总结 ==
+  PASS  单测
+  PASS  干净样例
+  PASS  注入样例
+  PASS  生命周期
+VERIFY: ALL PASS

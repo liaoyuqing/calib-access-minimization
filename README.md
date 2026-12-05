@@ -1,0 +1,178 @@
+# 校准链路 · 数据访问权限与数据最小化（订单 2246）
+
+会员空间平台的「校准」链路（数据管理员发起校准、运营主管批准版本、产物落对象存储、下载留审计）
+在权限与数据最小化上的一道收口。仓库交付四件事：
+
+| 可交付项 | 落地文件 | 说明 |
+| --- | --- | --- |
+| 授权 SQL | `sql/01_roles.sql`、`sql/02_reader_grants.sql`、`sql/03_writer_grants.sql`、`sql/04_verify_privileges.sql` | 只读角色 `calib_reader` 只拿列级白名单；`calib_writer` 只能写 `calib` schema |
+| 权限点注册迁移 | `migrations/versions/0002_calibration_permissions.py` | 四个权限码 + 默认角色授予，系统管理员显式「无」 |
+| 产物生命周期配置 | `config/artifact-lifecycle.json` + `app/lifecycle.py` | 指定桶、`calibration/` 前缀、180 天到期删除，可校验可下发 |
+| 扫描脚本与审查清单 | `scripts/scan_artifacts.py`、`docs/calibration-review-checklist.md` | 扫 CSV/Parquet/JSON/HTML 中的手机号、信用代码、邮箱、联系人姓名哈希，命中报警 |
+
+另外附一条可运行的服务链路（`app/`）作为证据载体：权限点真的拦得住、版本真的不能自批、
+产物真的只落指定桶、下载链接真的 1 小时过期且留审计。
+
+## 目录结构
+
+```
+app/                     校准链路的接口与领域逻辑（FastAPI + SQLAlchemy）
+  config.py              环境变量收口；180 天与 3600 秒是常量，不可用 env 改大
+  permissions.py         四个权限点与默认角色矩阵（系统管理员为空集，导入期自检）
+  iam.py                 S2-IAM 接口桩：角色解析、数据范围；jwt 模式一律拒绝调试头
+  audit.py               S2-AUDIT 接口桩：JSONL / 内存两种 sink
+  storage.py             对象存储：桶与前缀白名单、HMAC 预签名、S3 预签名
+  lifecycle.py           生命周期配置校验与下发（CLI：--check / --print-json / --apply）
+  routes/calibration.py  任务、版本、产物的全部接口
+migrations/              Alembic（0001 基线、0002 权限点）
+sql/                     授权 SQL（01 角色 / 02 只读 / 03 读写 / 04 权限矩阵 / 99 清理）
+config/                  artifact-lifecycle.json
+scripts/                 scan_artifacts.py（扫描）、apply_grants.py、ac1_permission_evidence.py、
+                         export_name_hashes.py、render_evidence_png.py、verify_all.py
+samples/                 clean/（应放行）与 injected/（应报警）的虚构样例
+tests/                   70 个用例，其中 9 个需要真实 PostgreSQL
+evidence/                真实运行日志与 AC1 截图（由脚本产出，不是手写）
+docs/                    审查清单（AC3 交付物）
+```
+
+## 快速开始
+
+```bash
+python -m venv .venv
+# Linux/macOS: source .venv/bin/activate   Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+
+export CALIB_DATABASE_URL='postgresql+psycopg://<user>:<password>@<db-host>:<port>/<db>'
+
+python -m alembic upgrade head          # 建 core / calib / iam 三个 schema、表、视图、函数
+python scripts/apply_grants.py --verify # 打授权并打印权限矩阵
+python -m pytest tests -q               # 单元用例（9 个数据库用例默认跳过）
+CALIB_TEST_DSN="$CALIB_DATABASE_URL" python -m pytest tests -q   # 含接口联调
+python scripts/verify_all.py            # 不需要数据库的那部分验收项一键复跑
+```
+
+不需要数据库也能看的部分：
+
+```bash
+python scripts/scan_artifacts.py samples/injected            # 期望退出码 3（报警）
+python scripts/scan_artifacts.py samples/clean               # 期望退出码 0
+python -m app.lifecycle --check                              # 期望 LIFECYCLE: OK
+python -m app.lifecycle --print-json                         # 打印将下发的生命周期 JSON
+```
+
+起服务（可选，用于手工验证接口）：
+
+```bash
+export CALIB_STORAGE_BACKEND=local
+export CALIB_IAM_MODE=stub
+uvicorn app.main:app --port 8080
+```
+
+身份在 `stub` 模式下由三个请求头提供（**只允许本地与测试环境**）：
+`X-Debug-User`、`X-Debug-Org`（UUID）、`X-Debug-Roles`（逗号分隔）。
+`CALIB_IAM_MODE=jwt` 时这些头一律不被接受，接口返回 `501 IAM_NOT_WIRED`，等 S2-IAM 令牌校验接进来。
+
+## 验收逐条复现
+
+三条验收判据都能在没有数据库、或只有一台测试库的环境里跑出来；每条的命令、期望与实测
+都记录在 `evidence/` 里的原始日志中（未做任何修饰）。
+
+### AC1 · `calib_reader` 查询联系人表 `mobile_enc` 列时报权限错误
+
+```bash
+python -m alembic upgrade head
+python scripts/apply_grants.py --verify
+python scripts/ac1_permission_evidence.py --out evidence/08-ac1-permission-denied.log
+python scripts/render_evidence_png.py --in evidence/08-ac1-permission-denied.log \
+    --out evidence/08-ac1-permission-denied.png --title "AC1: calib_reader SELECT mobile_enc -> SQLSTATE 42501"
+```
+
+期望：`SELECT mobile_enc FROM core.contacts` 返回 `ERROR: permission denied for table contacts` 与
+`SQLSTATE: 42501`；同一角色读 9 个白名单列（含 `deleted_at` 运维列）、抽取视图 `calib.v_contact_extract` 与受控函数
+`calib.extract_contacts()` 仍然成功。实测见 `evidence/07-grants-and-matrix.log`（权限矩阵）、
+`evidence/08-ac1-permission-denied.log`（逐语句转录）、`evidence/08-ac1-permission-denied.png`（截图）。
+
+### AC2 · 扫描脚本对注入手机号格式字符串的样例文件报警
+
+```bash
+python scripts/scan_artifacts.py samples/injected --report evidence/scan-report.md \
+    --json-out evidence/scan-report.json
+echo $?    # 期望 3
+python scripts/scan_artifacts.py samples/clean
+echo $?    # 期望 0
+```
+
+期望：注入样例报 `[high] cn_mobile / email / uscc` 命中、退出码 3；干净样例 0 命中、退出码 0；
+报告内样本身一律脱敏（手机号 `138****78`、邮箱 `o***@e***.com`），报告本身不会变成新的泄漏源。
+实测见 `evidence/03-scan-injected-alert.log`、`evidence/02-scan-clean.log`、`evidence/scan-report.md`。
+
+### AC3 · 审查清单逐项标明完成情况并附证据位置
+
+见 `docs/calibration-review-checklist.md`：四个审查域逐项列出判定、证据文件与未完成项的原因。
+
+## 关键实现说明
+
+**列级授权而不是视图/表级。** `calib_reader` 是 `NOLOGIN`、`NOINHERIT`、`NOBYPASSRLS` 的
+功能角色，只有 `core.contacts` 的 9 个列（含 `deleted_at` 这类运维字段，不含任何联系方式或
+姓名相关列）。授权脚本先 `REVOKE` 再 `GRANT`，可重复执行且不会因为历史授权残留而放宽。
+
+**视图必须 `security_invoker = true`。** 默认的 `security_definer` 视图会以视图属主身份读基表，
+等于给只读角色开了一道绕过列级授权的后门；本仓库的视图显式 `security_invoker`，调用者没有
+的列，视图也拿不到。
+
+**函数是唯一受控的「多列出口」。** 需要跨列计算时走 `calib.extract_contacts(uuid, integer)`：
+`SECURITY DEFINER` + 固定 `search_path` + 返回列白名单 + 分页上限 1..5000。PostgreSQL 默认把
+函数 `EXECUTE` 授给 `PUBLIC`，所以授权脚本先 `REVOKE ... FROM PUBLIC` 再单独授给 `calib_reader`。
+
+**180 天与 1 小时写死为常量。** `app/config.py` 里的 `ARTIFACT_RETENTION_DAYS = 180` 与
+`DOWNLOAD_URL_TTL_SECONDS = 3600` 刻意不读环境变量：一旦可配置，现场用一行 env 就能把它们改大，
+数据最小化就只剩下一句口号。生命周期配置另有校验器，179、181、停用规则、缺
+`AbortIncompleteMultipartUpload` 都会报错（`tests/test_lifecycle.py` 逐条钉住）。
+
+**产物只能进指定桶的指定前缀。** `validate_artifact_location()` 拒绝其它桶、前缀外路径、绝对路径、
+反斜杠、`..`、空段、非法字符与超长键；上传时对象键由服务端生成（`calibration/<org>/<run>/<uuid>/<file>`），
+不信任客户端给的名字。
+
+**职责分离在服务端强制。** 批准接口比对 `created_by` 与当前用户，同一个人就是
+`403 SELF_APPROVAL_FORBIDDEN`，并且无论批准成功还是被拒都落审计。系统管理员的默认权限集合是
+空集，导入期自检会直接断言这一点，避免「管理员」被当成通配符。
+
+**姓名匹配用 HMAC 而不是明文或裸 SHA256。** 中文常见姓名只有几千个，裸 SHA256 可穷举；清单里只存
+`HMAC-SHA256(NFKC + 去空白 + casefold)`，密钥只在环境变量 `CALIB_NAME_HASH_KEY` 里，
+清单文件本身随证据流转也不会泄漏姓名。
+
+**扫描器宁多勿漏、但不制造新泄漏。** 候选生成用「整值 + 分隔 token + 2~4 个连续汉字」，
+再用哈希确认；报告里的样本一律脱敏；信用代码先做 GB 32100-2015 模 31 校验，校验位不通过的
+降级为 `info` 候选交人工确认，避免把普通 18 位串都当泄漏刷屏。
+
+## 测试
+
+- `tests/` 共 70 个用例：权限矩阵、迁移与代码一致性、IAM 桩边界、桶/前缀白名单、1 小时签名、
+  生命周期校验、扫描器四类命中与脱敏、授权 SQL 静态断言、以及 9 个真实 PostgreSQL 接口联调。
+- 数据库用例用 `CALIB_TEST_DSN` 控制，不设置就跳过，保证「克隆下来不装数据库也能跑通单测」。
+- 实测：`70 passed`（`evidence/01-tests-full.log`）。
+
+## 与既有系统的对接点
+
+| 对接面 | 当前实现 | 生产替换方式 |
+| --- | --- | --- |
+| S2-IAM | `app/iam.py` 接口桩 + 调试头 | `CALIB_IAM_MODE=jwt`，在 `deps.get_principal` 里换成令牌校验并注入 `Principal` |
+| S2-AUDIT | `JsonlAuditSink` 追加 JSONL | 换成向 S2-AUDIT `POST /audit/events` 的客户端，事件名与字段不变 |
+| 对象存储 | `local` 本地签名 / `s3` 预签名 | `CALIB_STORAGE_BACKEND=s3` + 实例角色；桶名由客户提供 |
+| CRM 主数据 | `core.contacts` 表结构随迁移创建 | 对接真实 `core.contacts` 时只需保证列名一致，授权脚本不变 |
+
+## 已知限制
+
+- 桶名在仓库里是占位符 `<CALIB_ARTIFACT_BUCKET>`，真实下发 `--apply` 需要客户桶权限，本次未执行。
+- `CALIB_IAM_MODE=jwt` 只做到「拒绝调试头 + 返回 501」，令牌校验要等 S2-IAM 的 SDK/公钥。
+- 联系人姓名哈希清单需要客户用 `scripts/export_name_hashes.py` 从自己的库导出；没有清单时扫描器会
+  在报告里明确写出「姓名匹配未启用」，不当作通过。
+- 扫描器按格式特征匹配，不做分词与上下文判断；`info` 级候选需要人工确认。
+- 迁移与授权脚本假设 `core.contacts` 由本仓库迁移创建；接入既有 CRM 库时先用
+  `sql/04_verify_privileges.sql` 核对列名。
+
+## 仓库卫生
+
+- 仓库不含任何口令、连接串、账号、内网地址；`.env.example` 只有变量名与占位符。
+- 证据日志里的连接串统一显示为 `postgresql+psycopg://<user>:***@<db-host>/<db>`。
+- `tests/` 与 `samples/` 里的数据全部虚构。

@@ -1,0 +1,122 @@
+{
+  "root": "samples/injected",
+  "started_at": "2026-12-05T01:56:43.527780+00:00",
+  "finished_at": "2026-12-05T01:56:43.532780+00:00",
+  "files_scanned": [
+    {
+      "file": "samples/injected/leads.csv",
+      "format": "csv",
+      "bytes": 317,
+      "text_units": 12
+    },
+    {
+      "file": "samples/injected/notes.html",
+      "format": "html",
+      "bytes": 473,
+      "text_units": 6
+    },
+    {
+      "file": "samples/injected/records.json",
+      "format": "json",
+      "bytes": 408,
+      "text_units": 10
+    }
+  ],
+  "skipped": [],
+  "findings": [
+    {
+      "file": "samples/injected/leads.csv",
+      "format": "csv",
+      "location": "row 2 col contact_text",
+      "kind": "cn_mobile",
+      "severity": "high",
+      "masked": "138****78",
+      "detail": "11 位手机号格式"
+    },
+    {
+      "file": "samples/injected/leads.csv",
+      "format": "csv",
+      "location": "row 2 col contact_text",
+      "kind": "email",
+      "severity": "high",
+      "masked": "o***@e***.com",
+      "detail": "电子邮件地址格式"
+    },
+    {
+      "file": "samples/injected/leads.csv",
+      "format": "csv",
+      "location": "row 2 col note",
+      "kind": "uscc",
+      "severity": "high",
+      "masked": "9133**********47",
+      "detail": "18 位统一社会信用代码（校验位通过）"
+    },
+    {
+      "file": "samples/injected/leads.csv",
+      "format": "csv",
+      "location": "row 4 col contact_text",
+      "kind": "cn_mobile",
+      "severity": "high",
+      "masked": "139****11",
+      "detail": "11 位手机号格式"
+    },
+    {
+      "file": "samples/injected/notes.html",
+      "format": "html",
+      "location": "text#3",
+      "kind": "cn_mobile",
+      "severity": "high",
+      "masked": "136****78",
+      "detail": "11 位手机号格式"
+    },
+    {
+      "file": "samples/injected/notes.html",
+      "format": "html",
+      "location": "text#4",
+      "kind": "email",
+      "severity": "high",
+      "masked": "f***@e***.net",
+      "detail": "电子邮件地址格式"
+    },
+    {
+      "file": "samples/injected/notes.html",
+      "format": "html",
+      "location": "text#4",
+      "kind": "uscc",
+      "severity": "high",
+      "masked": "9144**********1K",
+      "detail": "18 位统一社会信用代码（校验位通过）"
+    },
+    {
+      "file": "samples/injected/records.json",
+      "format": "json",
+      "location": "root.rows[0].mobile",
+      "kind": "cn_mobile",
+      "severity": "high",
+      "masked": "137****78",
+      "detail": "11 位手机号格式"
+    },
+    {
+      "file": "samples/injected/records.json",
+      "format": "json",
+      "location": "root.rows[0].email",
+      "kind": "email",
+      "severity": "high",
+      "masked": "s***@e***.org",
+      "detail": "电子邮件地址格式"
+    },
+    {
+      "file": "samples/injected/records.json",
+      "format": "json",
+      "location": "root.meta.uscc",
+      "kind": "uscc",
+      "severity": "high",
+      "masked": "9131**********21",
+      "detail": "18 位统一社会信用代码（校验位通过）"
+    }
+  ],
+  "notes": [
+    "未提供联系人姓名哈希清单：姓名哈希匹配本次未启用（这是覆盖缺口，不等于通过）",
+    "样本一律脱敏：手机号与信用代码只保留首尾，邮箱遮盖本地部分，姓名只输出哈希前缀"
+  ]
+}

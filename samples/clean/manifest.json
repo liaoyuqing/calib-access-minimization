@@ -1,0 +1,29 @@
+{
+  "run_id": "4f1c2d10-8b7e-4c2a-9d31-6f0a2b5c7e11",
+  "org_id": "org-hz-001",
+  "version_no": 3,
+  "generated_at": "2026-11-20T03:12:44Z",
+  "columns": [
+    "contact_id",
+    "org_id",
+    "site_id",
+    "industry_code",
+    "region_code",
+    "match_score",
+    "created_at",
+    "updated_at"
+  ],
+  "artifacts": [
+    {
+      "key": "calibration/org-hz-001/4f1c2d10/runs-2026-11-20.csv",
+      "bytes": 412,
+      "retention_days": 180
+    },
+    {
+      "key": "calibration/org-hz-001/4f1c2d10/aggregate.json",
+      "bytes": 268,
+      "retention_days": 180
+    }
+  ],
+  "notes": "已按最小化要求剔除 name / uscc / mobile_enc / mobile_hash / summary 六列"
+}

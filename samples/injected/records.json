@@ -1,0 +1,21 @@
+{
+  "batch_id": "b-2026-11-21-01",
+  "rows": [
+    {
+      "contact_id": "c-9001",
+      "org_id": "org-hz-001",
+      "mobile": "13712345678",
+      "email": "sales.demo@example.org"
+    },
+    {
+      "contact_id": "c-9002",
+      "org_id": "org-hz-001",
+      "mobile": null,
+      "remark": "客户要求回访"
+    }
+  ],
+  "meta": {
+    "source": "客户上传",
+    "uscc": "91310115MA1K4N6P21"
+  }
+}
